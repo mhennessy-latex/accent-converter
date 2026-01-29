@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accent → KaTeX Converter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem;
+            background: #f8f9fa;
+            color: #333;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        
+        @media (max-width: 700px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #444;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 300px;
+            padding: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            transition: border-color 0.2s;
+        }
+        
+        textarea:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        #output {
+            background: #fff;
+            cursor: text;
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+        
+        .btn-secondary {
+            background: #95a5a6;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #7f8c8d;
+        }
+        
+        .btn-copy {
+            background: #27ae60;
+            color: white;
+        }
+        
+        .btn-copy:hover {
+            background: #219a52;
+        }
+        
+        .status {
+            margin-top: 1rem;
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        
+        .status.success {
+            display: block;
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.info {
+            display: block;
+            background: #e7f3ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
+        
+        .examples {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: #fff;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .examples h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        
+        .example-text {
+            font-family: monospace;
+            background: #f4f4f4;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>Accent → KaTeX Converter</h1>
+    <p class="subtitle">Converts Unicode accented characters (é, ñ, ü, etc.) to KaTeX-compatible LaTeX commands</p>
+    
+    <div class="container">
+        <div class="panel">
+            <label for="input">Paste your text here:</label>
+            <textarea id="input" placeholder="Paste text containing accented characters...
+
+Example: The Brønsted-Lowry theory explains that café résumé naïve"></textarea>
+        </div>
+        <div class="panel">
+            <label for="output">Converted output:</label>
+            <textarea id="output" readonly placeholder="Converted text will appear here..."></textarea>
+        </div>
+    </div>
+    
+    <div class="buttons">
+        <button class="btn-primary" onclick="convert()">Convert</button>
+        <button class="btn-copy" onclick="copyOutput()">Copy Output</button>
+        <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+    
+    <div id="status" class="status"></div>
+    
+    <div class="examples">
+        <h3>What this does</h3>
+        <p>Converts accented characters to LaTeX commands wrapped in <code>$\textrm{...}$</code> (or <code>\textbf</code>/<code>\textit</code> for bold/italic) so they render correctly in KaTeX.</p>
+        <p><strong>Input:</strong></p>
+        <div class="example-text">The **Brønsted-Lowry** theory was developed by *Jönsson* and others.</div>
+        <p><strong>Output:</strong></p>
+        <div class="example-text">The **$\textbf{Br\o nsted}$-Lowry** theory was developed by *$\textit{J\"onsson}$* and others.</div>
+        <p style="margin-top: 1rem; color: #666; font-size: 0.9rem;">
+            <strong>Formatting support:</strong> Respects markdown **bold**, *italic*, and ***bold+italic***<br>
+            <strong>Accents:</strong> acute (é), grave (è), circumflex (ê), umlaut (ü), tilde (ñ), cedilla (ç), 
+            ring (å), caron (č), ø, æ, œ, ß, and more.
+        </p>
+    </div>
+
+    <script>
+        // Mapping of Unicode accented characters to LaTeX accent commands
+        const ACCENT_MAP = {
+            // Acute accents
+            'á': "\\'a", 'é': "\\'e", 'í': "\\'i", 'ó': "\\'o", 'ú': "\\'u",
+            'Á': "\\'A", 'É': "\\'E", 'Í': "\\'I", 'Ó': "\\'O", 'Ú': "\\'U",
+            'ý': "\\'y", 'Ý': "\\'Y",
+            
+            // Grave accents
+            'à': "\\`a", 'è': "\\`e", 'ì': "\\`i", 'ò': "\\`o", 'ù': "\\`u",
+            'À': "\\`A", 'È': "\\`E", 'Ì': "\\`I", 'Ò': "\\`O", 'Ù': "\\`U",
+            
+            // Circumflex accents
+            'â': "\\^a", 'ê': "\\^e", 'î': "\\^i", 'ô': "\\^o", 'û': "\\^u",
+            'Â': "\\^A", 'Ê': "\\^E", 'Î': "\\^I", 'Ô': "\\^O", 'Û': "\\^U",
+            
+            // Umlaut/diaeresis
+            'ä': '\\"a', 'ë': '\\"e', 'ï': '\\"i', 'ö': '\\"o', 'ü': '\\"u',
+            'Ä': '\\"A', 'Ë': '\\"E', 'Ï': '\\"I', 'Ö': '\\"O', 'Ü': '\\"U',
+            'ÿ': '\\"y', 'Ÿ': '\\"Y',
+            
+            // Tilde
+            'ã': "\\~a", 'ñ': "\\~n", 'õ': "\\~o",
+            'Ã': "\\~A", 'Ñ': "\\~N", 'Õ': "\\~O",
+            
+            // Cedilla
+            'ç': "\\c{c}", 'Ç': "\\c{C}",
+            
+            // Ring
+            'å': "\\r{a}", 'Å': "\\r{A}",
+            
+            // Caron/háček
+            'č': "\\v{c}", 'š': "\\v{s}", 'ž': "\\v{z}",
+            'Č': "\\v{C}", 'Š': "\\v{S}", 'Ž': "\\v{Z}",
+            
+            // Macron
+            'ā': "\\={a}", 'ē': "\\={e}", 'ī': "\\={i}", 'ō': "\\={o}", 'ū': "\\={u}",
+            
+            // Other common characters
+            'œ': "\\oe", 'Œ': "\\OE",
+            'æ': "\\ae", 'Æ': "\\AE",
+            'ø': "\\o", 'Ø': "\\O",
+            'ß': "\\ss",
+        };
+
+        // Build regex pattern for accented characters
+        const accentChars = Object.keys(ACCENT_MAP).join('');
+        const ACCENT_PATTERN = new RegExp('[' + accentChars.replace(/[-\\^\]]/g, '\\$&') + ']');
+
+        function hasAccent(text) {
+            return ACCENT_PATTERN.test(text);
+        }
+
+        function convertAccentsInWord(word) {
+            let result = '';
+            for (const char of word) {
+                if (ACCENT_MAP[char]) {
+                    result += ACCENT_MAP[char];
+                } else {
+                    result += char;
+                }
+            }
+            return result;
+        }
+
+        function findMathRegions(text) {
+            const regions = [];
+            let i = 0;
+            
+            while (i < text.length) {
+                if (i < text.length - 1 && text.substring(i, i + 2) === '$$') {
+                    // Display math
+                    const start = i;
+                    i += 2;
+                    while (i < text.length - 1) {
+                        if (text.substring(i, i + 2) === '$$') {
+                            regions.push([start, i + 2]);
+                            i += 2;
+                            break;
+                        }
+                        i++;
+                    }
+                } else if (text[i] === '$') {
+                    // Inline math
+                    const start = i;
+                    i++;
+                    while (i < text.length) {
+                        if (text[i] === '$') {
+                            regions.push([start, i + 1]);
+                            i++;
+                            break;
+                        } else if (text[i] === '\\') {
+                            i += 2;
+                        } else {
+                            i++;
+                        }
+                    }
+                } else {
+                    i++;
+                }
+            }
+            
+            return regions;
+        }
+
+        function isInMathMode(pos, mathRegions) {
+            for (const [start, end] of mathRegions) {
+                if (start <= pos && pos < end) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function findFormattingRegions(text) {
+            const regions = {
+                bolditalic: [],
+                bold: [],
+                italic: []
+            };
+            
+            // Track which positions are already claimed
+            const claimed = new Set();
+            
+            // Bold+Italic: *** or ___
+            const boldItalicPatterns = [/\*\*\*(.+?)\*\*\*/gs, /___(.+?)___/gs];
+            for (const pattern of boldItalicPatterns) {
+                let match;
+                while ((match = pattern.exec(text)) !== null) {
+                    const contentStart = match.index + 3;
+                    const contentEnd = match.index + 3 + match[1].length;
+                    regions.bolditalic.push([contentStart, contentEnd]);
+                    for (let i = match.index; i < match.index + match[0].length; i++) {
+                        claimed.add(i);
+                    }
+                }
+            }
+            
+            // Bold: ** or __
+            const boldPatterns = [/\*\*(.+?)\*\*/gs, /__(.+?)__/gs];
+            for (const pattern of boldPatterns) {
+                let match;
+                while ((match = pattern.exec(text)) !== null) {
+                    if (!claimed.has(match.index)) {
+                        const contentStart = match.index + 2;
+                        const contentEnd = match.index + 2 + match[1].length;
+                        regions.bold.push([contentStart, contentEnd]);
+                        for (let i = match.index; i < match.index + match[0].length; i++) {
+                            claimed.add(i);
+                        }
+                    }
+                }
+            }
+            
+            // Italic: * or _ (single)
+            const italicPatterns = [/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/gs, /(?<!_)_(?!_)(.+?)(?<!_)_(?!_)/gs];
+            for (const pattern of italicPatterns) {
+                let match;
+                while ((match = pattern.exec(text)) !== null) {
+                    if (!claimed.has(match.index)) {
+                        const contentStart = match.index + 1;
+                        const contentEnd = match.index + 1 + match[1].length;
+                        regions.italic.push([contentStart, contentEnd]);
+                        for (let i = match.index; i < match.index + match[0].length; i++) {
+                            claimed.add(i);
+                        }
+                    }
+                }
+            }
+            
+            return regions;
+        }
+
+        function getFormattingAtPosition(pos, formattingRegions) {
+            for (const [start, end] of formattingRegions.bolditalic) {
+                if (start <= pos && pos < end) return 'bolditalic';
+            }
+            for (const [start, end] of formattingRegions.bold) {
+                if (start <= pos && pos < end) return 'bold';
+            }
+            for (const [start, end] of formattingRegions.italic) {
+                if (start <= pos && pos < end) return 'italic';
+            }
+            return 'regular';
+        }
+
+        function processText(text) {
+            const mathRegions = findMathRegions(text);
+            const formattingRegions = findFormattingRegions(text);
+            
+            // Pattern to match words (including accented chars and hyphens)
+            const wordPattern = /[a-zA-Z\u00C0-\u024F]+(?:[-'][a-zA-Z\u00C0-\u024F]+)*/g;
+            
+            let result = [];
+            let lastEnd = 0;
+            let match;
+            
+            while ((match = wordPattern.exec(text)) !== null) {
+                // Add text before this word
+                result.push(text.substring(lastEnd, match.index));
+                
+                const word = match[0];
+                const wordStart = match.index;
+                const wordEnd = match.index + word.length;
+                
+                if (isInMathMode(wordStart, mathRegions)) {
+                    // Leave it alone
+                    result.push(word);
+                } else if (hasAccent(word)) {
+                    const converted = convertAccentsInWord(word);
+                    const formatting = getFormattingAtPosition(wordStart, formattingRegions);
+                    
+                    // Determine LaTeX command based on formatting
+                    let latexCmd;
+                    if (formatting === 'bold') {
+                        latexCmd = '\\textbf{' + converted + '}';
+                    } else if (formatting === 'italic') {
+                        latexCmd = '\\textit{' + converted + '}';
+                    } else if (formatting === 'bolditalic') {
+                        latexCmd = '\\textbf{\\textit{' + converted + '}}';
+                    } else {
+                        latexCmd = '\\textrm{' + converted + '}';
+                    }
+                    
+                    // Check for merge with preceding math block
+                    let mergeBefore = false;
+                    if (result.length > 0 && result[result.length - 1].endsWith('$')) {
+                        const posOfDollar = match.index - 1;
+                        for (const [start, end] of mathRegions) {
+                            if (end === posOfDollar + 1) {
+                                mergeBefore = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Check for merge with following math block
+                    let mergeAfter = false;
+                    if (wordEnd < text.length && text[wordEnd] === '$') {
+                        for (const [start, end] of mathRegions) {
+                            if (start === wordEnd) {
+                                mergeAfter = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    if (mergeBefore && mergeAfter) {
+                        result[result.length - 1] = result[result.length - 1].slice(0, -1);
+                        result.push(latexCmd);
+                        lastEnd = wordEnd + 1;
+                        continue;
+                    } else if (mergeBefore) {
+                        result[result.length - 1] = result[result.length - 1].slice(0, -1);
+                        result.push(latexCmd + '$');
+                    } else if (mergeAfter) {
+                        result.push('$' + latexCmd);
+                        lastEnd = wordEnd + 1;
+                        continue;
+                    } else {
+                        result.push('$' + latexCmd + '$');
+                    }
+                } else {
+                    result.push(word);
+                }
+                
+                lastEnd = wordEnd;
+            }
+            
+            // Add remaining text
+            result.push(text.substring(lastEnd));
+            
+            return result.join('');
+        }
+
+        function convert() {
+            const input = document.getElementById('input').value;
+            const output = processText(input);
+            document.getElementById('output').value = output;
+            
+            // Count conversions
+            const inputAccents = (input.match(ACCENT_PATTERN) || []).length;
+            
+            const status = document.getElementById('status');
+            if (inputAccents > 0) {
+                status.textContent = `✓ Converted ${inputAccents} accented character${inputAccents === 1 ? '' : 's'}`;
+                status.className = 'status success';
+            } else {
+                status.textContent = 'No accented characters found in input';
+                status.className = 'status info';
+            }
+        }
+
+        function copyOutput() {
+            const output = document.getElementById('output');
+            output.select();
+            document.execCommand('copy');
+            
+            const status = document.getElementById('status');
+            status.textContent = '✓ Copied to clipboard';
+            status.className = 'status success';
+        }
+
+        function clearAll() {
+            document.getElementById('input').value = '';
+            document.getElementById('output').value = '';
+            document.getElementById('status').className = 'status';
+        }
+
+        // Auto-convert on paste (optional nice feature)
+        document.getElementById('input').addEventListener('paste', function() {
+            setTimeout(convert, 50);
+        });
+    </script>
+</body>
+</html>
